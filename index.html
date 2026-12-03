@@ -6134,7 +6134,7 @@
             const counts = {};
             set.trees.forEach(t => t.tasks.forEach(k => counts[k] = (counts[k] || 0) + 1));
             const summary = setName(set) + ': ' + set.trees.length + ' trees'
-                + (Object.keys(counts).length ? ': ' + Object.entries(counts).map(([k, n]) => n + ' ' + k.toLowerCase()).join(', ') : '');
+                + (Object.keys(counts).length ? ', ' + Object.entries(counts).map(([k, n]) => n + ' ' + k.toLowerCase()).join(', ') : '');
             const rows = set.trees.map(t => {
                 const ll = (t.ll || '').replace(/\s+/g, '');
                 const where = escapeHtml(t.addr) + (ll ? ' <a href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(ll) + '" target="_blank" rel="noopener" title="Open in Google Maps">📍</a>' : '');
