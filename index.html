@@ -6068,7 +6068,7 @@
 
         function loadTreeSets() {
             if (!treeSetsPromise) {
-                treeSetsPromise = fetch(TREE_SETS_URL)
+                treeSetsPromise = fetch(TREE_SETS_URL, { cache: 'no-cache' })
                     .then(r => r.json())
                     .then(list => { treeSets = list; return list; })
                     .catch(err => { console.warn('Tree sets failed to load:', err); treeSetsPromise = null; return null; });
