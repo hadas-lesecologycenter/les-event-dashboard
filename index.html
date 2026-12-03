@@ -6112,13 +6112,18 @@
                 const k = currentTreeSetKey(e);
                 if (k) (usedBy[k] = usedBy[k] || []).push(e);
             });
+            // Sets are named by where they are and grouped by area in the picker.
+            const setName = s => s.name || s.label;
+            const setArea = s => setName(s).split(' · ')[0];
+            const areas = [];
+            treeSets.forEach(s => { if (areas.indexOf(setArea(s)) === -1) areas.push(setArea(s)); });
             const options = ['<option value="none"' + (key ? '' : ' selected') + '>No tree set</option>']
-                .concat(treeSets.map(s => {
+                .concat(areas.map(a => '<optgroup label="' + escapeHtml(a) + '">' + treeSets.filter(s => setArea(s) === a).map(s => {
                     const taken = usedBy[s.key] ? ' (also on ' + usedBy[s.key].map(e => formatDate(e.date)).join(', ') + ')' : '';
                     const mine = s.key === own ? ' (this day\'s plan)' : '';
                     return '<option value="' + s.key + '"' + (s.key === key ? ' selected' : '') + '>'
-                        + escapeHtml(s.label + ' · ' + s.trees.length + ' trees' + mine + taken) + '</option>';
-                })).join('');
+                        + escapeHtml(setName(s).split(' · ').slice(1).join(' · ') + ' · ' + s.trees.length + ' trees' + mine + taken) + '</option>';
+                }).join('') + '</optgroup>')).join('');
             const picker = '<select onchange="setEventTreeSet(' + event.id + ', this.value)" ' + (canSave ? '' : 'disabled ')
                 + 'style="width:100%;padding:8px;border:1px solid #d6cbbd;border-radius:6px;font-size:0.9em;margin-bottom:8px;">' + options + '</select>'
                 + (canSave ? '' : '<div style="color:#b45309;font-size:0.8em;margin-bottom:8px;">Picking another set turns on once the Apps Script update is deployed.</div>');
@@ -6128,7 +6133,7 @@
             const others = usedBy[set.key] ? '<div style="color:#b45309;font-size:0.8em;margin-bottom:6px;">This set is also on ' + usedBy[set.key].map(e => formatDate(e.date)).join(', ') + '.</div>' : '';
             const counts = {};
             set.trees.forEach(t => t.tasks.forEach(k => counts[k] = (counts[k] || 0) + 1));
-            const summary = set.trees.length + ' trees in ' + set.area
+            const summary = setName(set) + ': ' + set.trees.length + ' trees'
                 + (Object.keys(counts).length ? ': ' + Object.entries(counts).map(([k, n]) => n + ' ' + k.toLowerCase()).join(', ') : '');
             const rows = set.trees.map(t => {
                 const ll = (t.ll || '').replace(/\s+/g, '');
