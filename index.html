@@ -286,6 +286,7 @@
         .filter-pill[data-color="maddy"].active { background: #8b3a3a; border-color: #8b3a3a; }
         .filter-pill[data-color="hadas"].active { background: #3a5a8b; border-color: #3a5a8b; }
         .filter-pill[data-color="gretel"].active { background: #5a3a8b; border-color: #5a3a8b; }
+        .filter-pill[data-color="ops"].active { background: #0f766e; border-color: #0f766e; }
         .filter-pill[data-color="planning"].active { background: #fbbf24; border-color: #fbbf24; color: #1a1a1a; }
         .filter-pill[data-color="hold"].active { background: #ef4444; border-color: #ef4444; }
         .filter-pill[data-color="confirmed"].active { background: #10b981; border-color: #10b981; }
@@ -418,6 +419,12 @@
         .owner-badge.gretel {
             background: #f0e4fc;
             color: #5a3a8b;
+        }
+
+        /* "Ops coordinator" -> classes "ops" and "coordinator" */
+        .owner-badge.ops.coordinator {
+            background: #ccfbf1;
+            color: #0f766e;
         }
 
         .category-badge {
@@ -1628,6 +1635,7 @@
                         <button class="filter-pill" data-value="Maddy" data-color="maddy">Maddy</button>
                         <button class="filter-pill" data-value="Hadas" data-color="hadas">Hadas</button>
                         <button class="filter-pill" data-value="Gretel" data-color="gretel">Gretel</button>
+                        <button class="filter-pill" data-value="Ops coordinator" data-color="ops">Ops coordinator</button>
                     </div>
                 </div>
                 <div class="filter-divider"></div>
@@ -1796,6 +1804,7 @@
                         <option value="Maddy">Maddy</option>
                         <option value="Hadas">Hadas</option>
                         <option value="Gretel">Gretel</option>
+                        <option value="Ops coordinator">Ops coordinator</option>
                     </select>
                 </div>
                 <div class="form-group">
@@ -1809,6 +1818,9 @@
                         </label>
                         <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:400;">
                             <input type="checkbox" id="supportGretel" value="Gretel"> Gretel
+                        </label>
+                        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:400;">
+                            <input type="checkbox" id="supportOpscoordinator" value="Ops coordinator"> Ops coordinator
                         </label>
                     </div>
                     <input type="text" id="supportOther" placeholder="Others, comma-separated (e.g., Lena, Echo)" style="margin-top:8px;">
@@ -2323,7 +2335,7 @@
             'Stewardship': '#10b981'
         };
 
-        const OWNER_COLORS = { Maddy: '#8b3a3a', Hadas: '#3a5a8b', Gretel: '#5a3a8b' };
+        const OWNER_COLORS = { Maddy: '#8b3a3a', Hadas: '#3a5a8b', Gretel: '#5a3a8b', 'Ops coordinator': '#0f766e' };
         const CATEGORY_BG   = { Outreach: '#fef3c7', Education: '#dbeafe', Stewardship: '#dcfce7' };
         const CATEGORY_TEXT = { Outreach: '#92400e', Education: '#1e3a8a', Stewardship: '#166534' };
 
@@ -2591,7 +2603,7 @@
             const maxMonthCount = Math.max(...Object.values(byMonth), 1);
 
             // Pie chart data from dashboard events
-            const byOwner = { Maddy: 0, Hadas: 0, Gretel: 0 };
+            const byOwner = { Maddy: 0, Hadas: 0, Gretel: 0, 'Ops coordinator': 0 };
             const byCategory = { Outreach: 0, Education: 0, Stewardship: 0 };
             const byStatus = { Planning: 0, Hold: 0, 'In Progress': 0, Canceled: 0 };
             filtered.forEach(e => {
@@ -2601,7 +2613,7 @@
                 if (byStatus.hasOwnProperty(status)) byStatus[status]++;
             });
 
-            const ownerColors = { Maddy: '#f59e0b', Hadas: '#3b82f6', Gretel: '#10b981' };
+            const ownerColors = { Maddy: '#f59e0b', Hadas: '#3b82f6', Gretel: '#10b981', 'Ops coordinator': '#0f766e' };
             const categoryColors = { Outreach: '#f59e0b', Education: '#3b82f6', Stewardship: '#10b981' };
             const statusColors = { Planning: '#fbbf24', Hold: '#ef4444', 'In Progress': '#34d399', Canceled: '#9ca3af' };
 
@@ -2686,7 +2698,7 @@
             `;
         }
 
-        const STATS_OWNER_COLORS  = { 'Maddy': '#10b981', 'Hadas': '#3b82f6', 'Gretel': '#f59e0b' };
+        const STATS_OWNER_COLORS  = { 'Maddy': '#10b981', 'Hadas': '#3b82f6', 'Gretel': '#f59e0b', 'Ops coordinator': '#0f766e' };
         const STATS_CAT_COLORS    = { 'Outreach': '#f59e0b', 'Education': '#3b82f6', 'Stewardship': '#10b981' };
         const STATS_TYPE_COLORS   = { 'PUBLIC PROGRAM': '#8b5cf6', 'PUBLIC VOLUNTEER EVENT': '#10b981', 'PRIVATE VOLUNTEER EVENT': '#3b82f6', 'FIELD TRIP': '#f59e0b', 'TABLING': '#ef4444' };
         const STATS_STATUS_COLORS = { 'In Progress': '#10b981', 'Planning': '#f59e0b', 'Complete': '#059669', 'Hold': '#ef4444', 'Canceled': '#9ca3af' };
@@ -4809,7 +4821,7 @@
             const filteredEventsByMonth = getEventsByMonthYear(selectedMonth, selectedYear);
 
             // Basic counts
-            const byOwner = { Maddy: 0, Hadas: 0, Gretel: 0 };
+            const byOwner = { Maddy: 0, Hadas: 0, Gretel: 0, 'Ops coordinator': 0 };
             const byCategory = { Outreach: 0, Education: 0, Stewardship: 0 };
             const byStatus = { Planning: 0, Hold: 0, 'In Progress': 0, Canceled: 0 };
             const byMonth = {};
@@ -4828,7 +4840,7 @@
                 if (e.report === 'Yes' && e.treeMap === 'Yes') completedCount++;
             });
             const monthEntries = Object.entries(byMonth).sort((a, b) => new Date(a[0]) - new Date(b[0]));
-            const ownerColors = { Maddy: '#f59e0b', Hadas: '#3b82f6', Gretel: '#10b981' };
+            const ownerColors = { Maddy: '#f59e0b', Hadas: '#3b82f6', Gretel: '#10b981', 'Ops coordinator': '#0f766e' };
             const categoryColors = { Outreach: '#f59e0b', Education: '#3b82f6', Stewardship: '#10b981' };
             const statusColors = { Planning: '#fbbf24', Hold: '#ef4444', 'In Progress': '#34d399', Canceled: '#9ca3af' };
 
@@ -5124,14 +5136,16 @@
         }
 
         // Supporting staff: core-team checkboxes plus a free-text box for anyone else.
-        const CORE_SUPPORT_STAFF = ['Maddy', 'Hadas', 'Gretel'];
+        const CORE_SUPPORT_STAFF = ['Maddy', 'Hadas', 'Gretel', 'Ops coordinator'];
+        // Checkbox ids drop spaces: "Ops coordinator" -> supportOpscoordinator
+        const supportBoxId = n => `support${n.replace(/\s+/g, '')}`;
 
         function splitSupporting(str) {
             return String(str || '').split(',').map(n => n.trim()).filter(Boolean);
         }
 
         function getSupportingFromForm() {
-            const names = CORE_SUPPORT_STAFF.filter(n => document.getElementById(`support${n}`)?.checked);
+            const names = CORE_SUPPORT_STAFF.filter(n => document.getElementById(supportBoxId(n))?.checked);
             splitSupporting(document.getElementById('supportOther')?.value).forEach(n => {
                 if (!names.some(x => x.toLowerCase() === n.toLowerCase())) names.push(n);
             });
@@ -5142,7 +5156,7 @@
             const names = splitSupporting(supporting);
             const isCore = n => CORE_SUPPORT_STAFF.some(c => c.toLowerCase() === n.toLowerCase());
             CORE_SUPPORT_STAFF.forEach(c => {
-                const el = document.getElementById(`support${c}`);
+                const el = document.getElementById(supportBoxId(c));
                 if (el) el.checked = names.some(n => n.toLowerCase() === c.toLowerCase());
             });
             const other = document.getElementById('supportOther');
