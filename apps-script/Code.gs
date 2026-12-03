@@ -361,7 +361,7 @@ function handleSyncEvent(eventData) {
     // Ensure the newer task columns exist so their checkboxes actually persist.
     // Without these, coordConfirm/scouting/equipment had no home in the sheet and
     // reverted to "No" on every refresh. Names must match those read in parseEventRow.
-    ['Coordinator Confirmed', 'Scouting Completed', 'Equipment Reserved'].forEach(colName => {
+    ['Coordinator Confirmed', 'Scouting Completed', 'Equipment Reserved', 'Tree Set'].forEach(colName => {
       if (findColumnIndex(headers, colName) === -1) {
         sheet.getRange(1, headers.length + 1).setValue(colName);
         headers.push(colName);
@@ -400,7 +400,7 @@ function handleSyncEvent(eventData) {
     // If event doesn't exist, append it
     if (eventRow === -1) {
       const newRow = new Array(headers.length).fill('');
-      const assignedId = generateNextEventId(data, headers);
+      const assignedId = generateNextEventId(data, headers, event.date);
       const basicMap = {
         'Event ID': assignedId,
         'Event Name': event.name,
@@ -413,7 +413,8 @@ function handleSyncEvent(eventData) {
         'Event Category': event.category || '',
         'Event Type': event.type || '',
         'Status': event.status || 'Planning',
-        'Notes': event.notes || ''
+        'Notes': event.notes || '',
+        'Tree Set': event.treeSet || ''
       };
       const taskMap = {
         'Event Brief Created': event.brief || 'No',
@@ -468,9 +469,9 @@ function handleSyncEvent(eventData) {
         timestamp: new Date().toISOString()
       })).setMimeType(ContentService.MimeType.JSON);
     } else {
-      // If this row has no ID yet, assign the next 26XXX ID now
+      // If this row has no ID yet, assign the next ID for its year now
       const existingId = String(data[eventRow][idColIdx] || '').trim();
-      const rowId = existingId || generateNextEventId(data, headers);
+      const rowId = existingId || generateNextEventId(data, headers, dateColIdx !== -1 ? data[eventRow][dateColIdx] : event.date);
       if (!existingId && idColIdx !== -1) {
         sheet.getRange(eventRow + 1, idColIdx + 1).setValue(rowId);
       }
@@ -490,6 +491,9 @@ function handleSyncEvent(eventData) {
         'Status': event.status || 'Planning',
         'Notes': event.notes || ''
       };
+      // Tree Set is only written when the dashboard sends it, so an older
+      // open page (which never sends it) can't wipe a picked set.
+      if (event.treeSet !== undefined) basicMap['Tree Set'] = event.treeSet || '';
       Object.entries(basicMap).forEach(([colName, value]) => {
         const colIdx = findColumnIndex(headers, colName);
         if (colIdx !== -1) sheet.getRange(eventRow + 1, colIdx + 1).setValue(value);
@@ -860,31 +864,50 @@ function rowMatchesMonthYear(dateVal, month, year) {
 }
 
 /**
- * Returns true for IDs in the 26XXX format (26 + 1-4 digits = up to event 9999).
+ * Returns true for sheet IDs: a 2-digit year then the event's number in that
+ * year (261 = 2026 event #1, 271 = 2027 event #1, up to event 9999).
  * Used to distinguish real sheet IDs from temporary JS hash IDs the dashboard
  * uses for events that haven't been assigned a sheet ID yet.
  */
 function isSheetId(id) {
-  return /^26\d{1,4}$/.test(String(id || ''));
+  return /^2\d\d{1,4}$/.test(String(id || ''));
 }
 
 /**
- * Finds the highest existing 26XXX ID in the sheet and returns the next one.
- * If no 26XXX IDs exist yet, starts at 261 (event #1 of 2026).
+ * Two-digit year prefix ('26', '27', ...) for an event date, which may be a
+ * Date, 'yyyy-MM-dd' or 'M/d/yyyy'. No usable date -> the current year.
  */
-function generateNextEventId(data, headers) {
+function eventIdPrefix(dateVal) {
+  let year = null;
+  if (dateVal instanceof Date && !isNaN(dateVal)) year = dateVal.getFullYear();
+  else if (dateVal) {
+    const str = String(dateVal).trim();
+    const m = str.match(/^(\d{4})-/) || str.match(/\/(\d{4})\b/);
+    if (m) year = parseInt(m[1], 10);
+  }
+  if (!year || year < 2000 || year > 2099) year = new Date().getFullYear();
+  return String(year).slice(2);
+}
+
+/**
+ * Returns the next ID for an event in its own year: the highest existing
+ * ID with that year's prefix, plus one (2026: 261, 262 ... ; 2027: 271, 272 ...).
+ */
+function generateNextEventId(data, headers, dateVal) {
+  const prefix = eventIdPrefix(dateVal);
+  const re = new RegExp('^' + prefix + '\\d{1,4}$');
   const idColIdx = findColumnIndex(headers, 'Event ID');
   let max = 0;
   if (idColIdx !== -1) {
     for (let i = 1; i < data.length; i++) {
       const val = String(data[i][idColIdx] || '').trim();
-      if (/^26\d{1,4}$/.test(val)) {
+      if (re.test(val)) {
         const n = parseInt(val.slice(2), 10);
         if (n > max) max = n;
       }
     }
   }
-  return '26' + (max + 1);
+  return prefix + (max + 1);
 }
 
 /**
@@ -930,6 +953,126 @@ function assignMissingIds() {
     Logger.log('  ' + newId + '  ->  ' + name);
   }
   Logger.log('Done. Assigned ' + assigned + ' IDs. Highest ID is now 26' + max + '.');
+}
+
+/**
+ * ONE-TIME 2027 UPDATE. Run it once from the editor (function dropdown ->
+ * migrate2027 -> Run), then check the Execution log. Safe to run again.
+ *  1. Renames the tentative workday holds to "STC Workday (tentative)" and
+ *     puts their kind at the start of Notes ("Type: Crew day. ...").
+ *  2. Gives each workday hold the field-day worksheet tree set for its date,
+ *     in a "Tree Set" column (made if missing), unless one is already picked.
+ *  3. Renumbers every 2027 event 271, 272 ... in date order (then start
+ *     time, then sheet order), the way 2026 events are 261, 262 ...
+ *     Attendance Matches rows are moved to the new IDs too.
+ */
+function migrate2027() {
+  const KINDS = {
+    'stc crew day (tentative)': 'Crew day',
+    'stc community volunteer day (tentative)': 'Volunteer: community',
+    'stc corporate volunteer day (tentative)': 'Volunteer: corporate',
+    'stc volunteer day (tentative)': 'Volunteer day',
+    'citizen pruner day (tentative)': 'Citizen Pruner day',
+    'earth month volunteer day (tentative)': 'Anchor event (Earth Month volunteer day)',
+    'city of water day (tentative)': 'Anchor event (City of Water Day)',
+    'climate week volunteer day (tentative)': 'Anchor event (Climate Week volunteer day)',
+    'city of forest day (tentative)': 'Anchor event (City of Forest Day)'
+  };
+  const WORKDAY_NAME = 'STC Workday (tentative)';
+  const TREE_SET_KEYS = ["2027-01-23", "2027-02-20", "2027-03-22", "2027-03-25", "2027-03-29", "2027-04-05", "2027-04-07", "2027-04-12", "2027-04-14", "2027-04-15", "2027-04-19", "2027-04-22", "2027-04-26", "2027-04-29", "2027-05-03", "2027-05-05", "2027-05-06", "2027-05-10", "2027-05-12", "2027-05-13", "2027-05-17", "2027-05-19", "2027-05-20", "2027-05-24", "2027-05-26", "2027-05-27", "2027-06-01", "2027-06-02", "2027-06-03", "2027-06-07", "2027-06-09", "2027-06-10", "2027-06-14", "2027-06-16", "2027-06-17", "2027-06-21", "2027-06-23", "2027-06-24", "2027-06-26", "2027-06-28", "2027-06-30", "2027-07-01", "2027-07-07", "2027-07-08", "2027-07-12", "2027-07-15", "2027-07-17", "2027-07-19", "2027-07-22", "2027-07-26", "2027-07-29", "2027-08-02", "2027-08-09", "2027-08-16", "2027-08-21", "2027-08-23", "2027-08-30", "2027-09-01", "2027-09-02", "2027-09-07", "2027-09-08", "2027-09-09", "2027-09-13", "2027-09-15", "2027-09-16", "2027-09-20", "2027-09-22", "2027-09-23", "2027-09-27", "2027-09-29", "2027-09-30", "2027-10-04", "2027-10-06", "2027-10-07", "2027-10-12", "2027-10-13", "2027-10-14", "2027-10-18", "2027-10-20", "2027-10-21", "2027-10-25", "2027-10-27", "2027-10-28", "2027-11-01", "2027-11-03", "2027-11-04", "2027-11-08", "2027-11-10", "2027-11-15", "2027-11-17", "2027-11-18", "2027-11-22", "2027-11-24", "2027-11-29", "2027-12-11"];
+
+  const ss = SpreadsheetApp.openById(TRACKER_SHEET_ID);
+  const sheet = ss.getSheetByName(SHEET_NAME);
+  const tz = ss.getSpreadsheetTimeZone();
+  const data = sheet.getDataRange().getValues();
+  const headers = data[0];
+
+  let treeCol = findColumnIndex(headers, 'Tree Set');
+  if (treeCol === -1) {
+    treeCol = headers.length;
+    sheet.getRange(1, treeCol + 1).setValue('Tree Set');
+    headers.push('Tree Set');
+    for (let i = 1; i < data.length; i++) data[i].push('');
+  }
+  const idCol = findColumnIndex(headers, 'Event ID');
+  const nameCol = findColumnIndex(headers, 'Event Name');
+  const dateCol = findColumnIndex(headers, 'Date');
+  const timeCol = findColumnIndex(headers, 'Start Time');
+  const notesCol = findColumnIndex(headers, 'Notes');
+  if ([idCol, nameCol, dateCol, notesCol].indexOf(-1) !== -1) {
+    Logger.log('Missing a column (Event ID, Event Name, Date or Notes). Nothing changed.');
+    return;
+  }
+  const set = (i, col, val) => { sheet.getRange(i + 1, col + 1).setValue(val); data[i][col] = val; };
+
+  // 1 + 2: rename holds, kind into Notes, tree set by date.
+  let renamed = 0, sets = 0;
+  for (let i = 1; i < data.length; i++) {
+    const dk = toDateKey(data[i][dateCol], tz);
+    if (!dk || dk.slice(0, 4) !== '2027') continue;
+    const nameKey = String(data[i][nameCol] || '').trim().toLowerCase();
+    const kind = KINDS[nameKey];
+    if (kind) {
+      const notes = String(data[i][notesCol] || '');
+      if (!/^Type: /.test(notes)) set(i, notesCol, 'Type: ' + kind + '. ' + notes);
+      set(i, nameCol, WORKDAY_NAME);
+      renamed++;
+    }
+    if (String(data[i][nameCol] || '').trim() === WORKDAY_NAME
+        && !String(data[i][treeCol] || '').trim()
+        && TREE_SET_KEYS.indexOf(dk) !== -1) {
+      set(i, treeCol, dk);
+      sets++;
+    }
+  }
+
+  // 3: renumber 2027 events in date order.
+  const toMinutes = (v) => {
+    if (v instanceof Date) return v.getHours() * 60 + v.getMinutes();
+    const m = String(v || '').trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?/i);
+    if (!m) return 24 * 60;
+    let h = parseInt(m[1], 10);
+    if (m[3]) { h = h % 12; if (m[3].toUpperCase() === 'PM') h += 12; }
+    return h * 60 + parseInt(m[2], 10);
+  };
+  const rows2027 = [];
+  for (let i = 1; i < data.length; i++) {
+    if (!String(data[i][nameCol] || '').trim()) continue;
+    const dk = toDateKey(data[i][dateCol], tz);
+    if (dk && dk.slice(0, 4) === '2027') {
+      rows2027.push({ i: i, dk: dk, t: timeCol !== -1 ? toMinutes(data[i][timeCol]) : 0 });
+    }
+  }
+  rows2027.sort((a, b) => a.dk < b.dk ? -1 : a.dk > b.dk ? 1 : (a.t - b.t) || (a.i - b.i));
+  const idMap = {};
+  rows2027.forEach((r, k) => {
+    const oldId = String(data[r.i][idCol] || '').trim();
+    const newId = '27' + (k + 1);
+    if (oldId !== newId) set(r.i, idCol, newId);
+    if (oldId) idMap[oldId] = newId;
+    Logger.log('  ' + r.dk + '  ' + (oldId || '(none)') + ' -> ' + newId + '  ' + data[r.i][nameCol]);
+  });
+
+  // Keep attendance picks attached to the same events.
+  let matches = 0;
+  const am = ss.getSheetByName('Attendance Matches');
+  if (am && am.getLastRow() > 1) {
+    const amData = am.getDataRange().getValues();
+    const amId = findColumnIndex(amData[0], 'Event ID');
+    if (amId !== -1) {
+      for (let i = 1; i < amData.length; i++) {
+        const oldId = String(amData[i][amId] || '').trim();
+        if (idMap[oldId] && idMap[oldId] !== oldId) {
+          am.getRange(i + 1, amId + 1).setValue(idMap[oldId]);
+          matches++;
+        }
+      }
+    }
+  }
+
+  Logger.log('Done. Renamed ' + renamed + ' holds, gave ' + sets + ' workdays a tree set, numbered '
+    + rows2027.length + ' events in 2027 (271 to 27' + rows2027.length + '), moved '
+    + matches + ' attendance picks.');
 }
 
 function findColumnIndex(headers, searchTerm) {
@@ -991,7 +1134,10 @@ function parseEventRow(row, headers, tz) {
     treeMap: normalizeValue(getColumn('Tree Map Data Completed')),
     thankYou: normalizeValue(getColumn('Thank You Email Sent')),
 
-    notes: getColumn('Notes') || ''
+    notes: getColumn('Notes') || '',
+    // Key of the field-day worksheet tree set picked for a workday
+    // ('2027-03-22'), 'none', or '' for not picked.
+    treeSet: String(getColumn('Tree Set') || '')
   };
 }
 
