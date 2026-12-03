@@ -1856,6 +1856,7 @@
                         <option value="PUBLIC VOLUNTEER EVENT">📣 PUBLIC VOLUNTEER EVENT</option>
                         <option value="PUBLIC PROGRAM">📋 PUBLIC PROGRAM</option>
                         <option value="TABLING">🪑 TABLING</option>
+                        <option value="WORKDAY">🌳 WORKDAY</option>
                     </select>
                 </div>
                 <div class="form-group">
@@ -2309,10 +2310,11 @@
             const t = type.replace(/_/g, ' ').trim().toUpperCase();
 
             // Exact canonical matches
-            const canonical = ['FIELD TRIP', 'PRIVATE VOLUNTEER EVENT', 'PUBLIC VOLUNTEER EVENT', 'PUBLIC PROGRAM', 'TABLING'];
+            const canonical = ['FIELD TRIP', 'PRIVATE VOLUNTEER EVENT', 'PUBLIC VOLUNTEER EVENT', 'PUBLIC PROGRAM', 'TABLING', 'WORKDAY'];
             if (canonical.includes(t)) return t;
 
             // Keyword-based fallback (order matters — more specific first)
+            if (t.includes('WORKDAY') || t.includes('WORK DAY') || t.includes('CREW')) return 'WORKDAY';
             if (t.includes('PRIVATE')) return 'PRIVATE VOLUNTEER EVENT';
             if (t.includes('PUBLIC VOLUNTEER') || t.includes('PUBLIC VOL')) return 'PUBLIC VOLUNTEER EVENT';
             if (t.includes('FIELD TRIP') || t.includes('SCHOOL')) return 'FIELD TRIP';
@@ -2427,6 +2429,20 @@
                 execution: [],
                 completion: [
                     { key: 'report', label: 'Complete event reporting', daysOffset: 0, link: 'https://docs.google.com/forms/d/e/1FAIpQLSftVFR0w5zrNKr_T00DxueKDp3S5bM919cQ3paHQn9igpvUfw/viewform' }
+                ]
+            },
+            'WORKDAY': {
+                setup: [
+                    { key: 'coordConfirm', label: 'Confirm crew, start time & meeting point', daysOffset: -7 }
+                ],
+                execution: [
+                    { key: 'opsCheckin', label: 'Identify target block', daysOffset: -7 },
+                    { key: 'equipment', label: 'Reserve equipment (wagon, trike, other)', daysOffset: -7 },
+                    { key: 'scouting', label: 'Block walk / Google Maps view — confirm trees to be stewarded', daysOffset: -1 }
+                ],
+                completion: [
+                    { key: 'report', label: 'Complete event reporting', daysOffset: 0, link: 'https://docs.google.com/forms/d/e/1FAIpQLSftVFR0w5zrNKr_T00DxueKDp3S5bM919cQ3paHQn9igpvUfw/viewform' },
+                    { key: 'treeMap', label: 'Report trees stewarded in NYC tree map', daysOffset: 1 }
                 ]
             }
         };
@@ -2700,7 +2716,7 @@
 
         const STATS_OWNER_COLORS  = { 'Maddy': '#10b981', 'Hadas': '#3b82f6', 'Gretel': '#f59e0b', 'Ops coordinator': '#0f766e' };
         const STATS_CAT_COLORS    = { 'Outreach': '#f59e0b', 'Education': '#3b82f6', 'Stewardship': '#10b981' };
-        const STATS_TYPE_COLORS   = { 'PUBLIC PROGRAM': '#8b5cf6', 'PUBLIC VOLUNTEER EVENT': '#10b981', 'PRIVATE VOLUNTEER EVENT': '#3b82f6', 'FIELD TRIP': '#f59e0b', 'TABLING': '#ef4444' };
+        const STATS_TYPE_COLORS   = { 'PUBLIC PROGRAM': '#8b5cf6', 'PUBLIC VOLUNTEER EVENT': '#10b981', 'PRIVATE VOLUNTEER EVENT': '#3b82f6', 'FIELD TRIP': '#f59e0b', 'TABLING': '#ef4444', 'WORKDAY': '#0f766e' };
         const STATS_STATUS_COLORS = { 'In Progress': '#10b981', 'Planning': '#f59e0b', 'Complete': '#059669', 'Hold': '#ef4444', 'Canceled': '#9ca3af' };
         const STATS_TASK_LABELS = {
             brief: 'Event Brief', eventbrite: 'Eventbrite Page', calendar: 'Calendar Entry',
@@ -4174,7 +4190,7 @@
                 const participants = metrics.participants || metrics.participants === 0 ? metrics.participants : '-';
                 html += `<div>👥 Participants: <strong>${participants}</strong></div>`;
             }
-            if (['FIELD_TRIP', 'PUBLIC_VOLUNTEER_EVENT', 'PRIVATE_VOLUNTEER_EVENT'].includes(normalizedType)) {
+            if (['FIELD_TRIP', 'PUBLIC_VOLUNTEER_EVENT', 'PRIVATE_VOLUNTEER_EVENT', 'WORKDAY'].includes(normalizedType)) {
                 const volunteers = metrics.volunteers || metrics.volunteers === 0 ? metrics.volunteers : '-';
                 const trees = metrics.trees || metrics.trees === 0 ? metrics.trees : '-';
                 const compost = metrics.compost || metrics.compost === 0 ? metrics.compost : '-';
@@ -5547,6 +5563,9 @@
             } else if (event.type === 'PUBLIC_VOLUNTEER_EVENT' || event.type === 'PRIVATE_VOLUNTEER_EVENT') {
                 eventTypeLabel = 'Volunteer Activity';
                 guidanceText = 'Please fill in: Date, Location, # of Volunteers, # of Trees, Hours, Compost Used, Volunteer Group';
+            } else if (event.type === 'WORKDAY') {
+                eventTypeLabel = 'Workday';
+                guidanceText = 'Please fill in: Date, Location, # of Trees, Hours, Compost Used';
             } else if (event.type === 'TABLING') {
                 eventTypeLabel = 'Outreach Event';
                 guidanceText = 'Please fill in: Date, Location, # of Participants, Materials Distributed';

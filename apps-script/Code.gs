@@ -194,7 +194,7 @@ function getEventMetrics(eventName, eventType) {
     const normalizedType = String(eventType || '').toUpperCase().replace(/\s+/g, '_');
 
     let sheetName = '';
-    if (['FIELD_TRIP', 'PUBLIC_VOLUNTEER_EVENT', 'PRIVATE_VOLUNTEER_EVENT'].includes(normalizedType)) {
+    if (['FIELD_TRIP', 'PUBLIC_VOLUNTEER_EVENT', 'PRIVATE_VOLUNTEER_EVENT', 'WORKDAY'].includes(normalizedType)) {
       sheetName = 'Volunteer Activities';
     } else if (['PUBLIC_PROGRAM', 'TABLING', 'WORKSHOP'].includes(normalizedType)) {
       sheetName = 'Workshop/Outreach';
@@ -258,7 +258,7 @@ function handleSaveMetrics(metricsData) {
     const normalizedType = String(eventType).toUpperCase().replace(/\s+/g, '_');
     let sheetName = '';
 
-    if (['FIELD_TRIP', 'PUBLIC_VOLUNTEER_EVENT', 'PRIVATE_VOLUNTEER_EVENT'].includes(normalizedType)) {
+    if (['FIELD_TRIP', 'PUBLIC_VOLUNTEER_EVENT', 'PRIVATE_VOLUNTEER_EVENT', 'WORKDAY'].includes(normalizedType)) {
       sheetName = 'Volunteer Activities';
     } else if (['PUBLIC_PROGRAM', 'TABLING', 'WORKSHOP'].includes(normalizedType)) {
       sheetName = 'Workshop/Outreach';
