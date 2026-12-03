@@ -962,6 +962,8 @@ function assignMissingIds() {
  *     puts their kind at the start of Notes ("Type: Crew day. ...").
  *  2. Gives each workday hold the field-day worksheet tree set for its date,
  *     in a "Tree Set" column (made if missing), unless one is already picked.
+ *     Workdays with no worksheet of their own take the unused sets, nearest
+ *     date first.
  *  3. Renumbers every 2027 event 271, 272 ... in date order (then start
  *     time, then sheet order), the way 2026 events are 261, 262 ...
  *     Attendance Matches rows are moved to the new IDs too.
@@ -1026,6 +1028,34 @@ function migrate2027() {
     }
   }
 
+  // 2b: workdays with no worksheet of their own take the sets no workday
+  // uses, nearest date first. Pruning-only Citizen Pruner sets are left out.
+  const PRUNING_ONLY = ['2027-01-23', '2027-02-20', '2027-06-26', '2027-07-17', '2027-08-21', '2027-12-11'];
+  const usedSets = {};
+  const emptyDays = [];
+  for (let i = 1; i < data.length; i++) {
+    if (String(data[i][nameCol] || '').trim() !== WORKDAY_NAME) continue;
+    const dk = toDateKey(data[i][dateCol], tz);
+    if (!dk || dk.slice(0, 4) !== '2027') continue;
+    const ts = String(data[i][treeCol] || '').trim();
+    if (ts) usedSets[ts] = true; else emptyDays.push({ i: i, dk: dk });
+  }
+  const spareSets = TREE_SET_KEYS.filter(k => !usedSets[k] && PRUNING_ONLY.indexOf(k) === -1);
+  const dayNum = (k) => new Date(k + 'T12:00:00Z').getTime() / 86400000;
+  const pairs = [];
+  emptyDays.forEach(d => spareSets.forEach(k => pairs.push({ d: d, k: k, gap: Math.abs(dayNum(d.dk) - dayNum(k)) })));
+  pairs.sort((a, b) => (a.gap - b.gap) || (a.d.dk < b.d.dk ? -1 : a.d.dk > b.d.dk ? 1 : 0));
+  const setTaken = {}, dayTaken = {};
+  let spareFilled = 0;
+  pairs.forEach(p => {
+    if (setTaken[p.k] || dayTaken[p.d.i]) return;
+    setTaken[p.k] = true; dayTaken[p.d.i] = true;
+    set(p.d.i, treeCol, p.k);
+    spareFilled++;
+    Logger.log('  ' + p.d.dk + ' gets the ' + p.k + ' worksheet set');
+  });
+  emptyDays.filter(d => !dayTaken[d.i]).forEach(d => Logger.log('  ' + d.dk + ' still has no tree set'));
+
   // 3: renumber 2027 events in date order.
   const toMinutes = (v) => {
     if (v instanceof Date) return v.getHours() * 60 + v.getMinutes();
@@ -1070,7 +1100,8 @@ function migrate2027() {
     }
   }
 
-  Logger.log('Done. Renamed ' + renamed + ' holds, gave ' + sets + ' workdays a tree set, numbered '
+  Logger.log('Done. Renamed ' + renamed + ' holds, gave ' + sets + ' workdays their own tree set and '
+    + spareFilled + ' a spare one, numbered '
     + rows2027.length + ' events in 2027 (271 to 27' + rows2027.length + '), moved '
     + matches + ' attendance picks.');
 }
