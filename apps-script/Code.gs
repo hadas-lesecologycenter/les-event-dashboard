@@ -1180,8 +1180,14 @@ function parseEventRow(row, headers, tz) {
     notes: getColumn('Notes') || '',
     // Key of the field-day worksheet tree set picked for a workday
     // ('2027-03-22'), 'none', or '' for not picked.
-    treeSet: String(getColumn('Tree Set') || '')
+    treeSet: treeSetKey_(getColumn('Tree Set'))
   };
+}
+
+// Sheets turns a key like "2027-12-11" into a date cell; hand it back as the key.
+function treeSetKey_(value) {
+  if (value instanceof Date) return Utilities.formatDate(value, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  return String(value || '');
 }
 
 function normalizeValue(value) {

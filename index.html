@@ -4061,7 +4061,7 @@
                         outreachReport: s.outreachReport || 'No',
                         notes: s.notes || '',
                         // undefined until the Apps Script returns the Tree Set column
-                        treeSet: s.treeSet
+                        treeSet: normalizeTreeSetKey(s.treeSet)
                     });
 
                     // The sheet only holds the 2026 tab; re-attach the static 2025 archive.
@@ -6084,6 +6084,23 @@
 
         function eventDateKey(event) {
             return event.date instanceof Date ? formatDateForInput(event.date) : String(event.date || '').slice(0, 10);
+        }
+
+        // Sheets turns a key like "2027-12-11" into a date cell, which comes back as
+        // "Sat Dec 11 2027 00:00:00 GMT-0500 (...)" or "12/11/2027". Turn it back into the key.
+        function normalizeTreeSetKey(value) {
+            if (value === undefined || value === null) return value;
+            const str = String(value).trim();
+            if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
+            const pad = n => String(n).padStart(2, '0');
+            const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+            let m = str.match(/^[A-Za-z]{3} ([A-Za-z]{3}) (\d{1,2}) (\d{4})\b/);
+            if (m && months.indexOf(m[1]) !== -1) return m[3] + '-' + pad(months.indexOf(m[1]) + 1) + '-' + pad(m[2]);
+            m = str.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+            if (m) return m[3] + '-' + pad(m[1]) + '-' + pad(m[2]);
+            m = str.match(/^(\d{4})-(\d{2})-(\d{2})T/);
+            if (m) return m[1] + '-' + m[2] + '-' + m[3];
+            return str;
         }
 
         // The key of the set this event uses right now, or '' for none.
