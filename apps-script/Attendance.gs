@@ -359,7 +359,8 @@ function fetchRegistrations_(ids) {
 // the 2026 events of the main dashboard's tracker sheet that already
 // happened (Eventbrite only for those marked "EventBrite Created" = Yes).
 function testAttendance() {
-  const sheet = SpreadsheetApp.openById('1EKZHAAlNOPPQEgxDgR7IMBKXWY5aR3VEURl4crImsrY').getSheetByName('2026');
+  const tracker = SpreadsheetApp.openById('1EKZHAAlNOPPQEgxDgR7IMBKXWY5aR3VEURl4crImsrY');
+  const sheet = tracker.getSheetByName('Events') || tracker.getSheetByName('2026');
   const values = sheet.getDataRange().getValues();
   const head = values[0].map(h => String(h).trim());
   const iName = head.indexOf('Event Name'), iDate = head.indexOf('Date'), iEb = head.indexOf('EventBrite Created'),

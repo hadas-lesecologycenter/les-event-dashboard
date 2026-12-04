@@ -5,8 +5,20 @@
  */
 
 const TRACKER_SHEET_ID = '1EKZHAAlNOPPQEgxDgR7IMBKXWY5aR3VEURl4crImsrY';
-const SHEET_NAME = '2026';
+// The events tab. Rename it to "Events" whenever you like; until then the
+// old "2026" name still works.
+const SHEET_NAME = 'Events';
+const OLD_SHEET_NAMES = ['2026'];
 const REPORTING_SHEET_ID = '1RqQl5Wx-DUhMDQwTk2APz0VulodV3FaS51Y9WGuYwAs';
+
+function eventsSheet_(spreadsheet) {
+  const names = [SHEET_NAME].concat(OLD_SHEET_NAMES);
+  for (const name of names) {
+    const sheet = spreadsheet.getSheetByName(name);
+    if (sheet) return sheet;
+  }
+  return null;
+}
 
 /**
  * GET endpoint: Retrieve all events, impact metrics, or per-event metrics
@@ -45,11 +57,11 @@ function doGet(e) {
 
   try {
     const spreadsheet = SpreadsheetApp.openById(TRACKER_SHEET_ID);
-    const sheet = spreadsheet.getSheetByName(SHEET_NAME);
+    const sheet = eventsSheet_(spreadsheet);
 
     if (!sheet) {
       return ContentService.createTextOutput(JSON.stringify({
-        error: `Sheet "${SHEET_NAME}" not found`
+        error: `Sheet "${SHEET_NAME}" (or "${OLD_SHEET_NAMES.join('", "')}") not found`
       })).setMimeType(ContentService.MimeType.JSON);
     }
 
@@ -141,7 +153,7 @@ function doPost(e) {
     }
 
     const spreadsheet = SpreadsheetApp.openById(TRACKER_SHEET_ID);
-    const sheet = spreadsheet.getSheetByName(SHEET_NAME);
+    const sheet = eventsSheet_(spreadsheet);
     const data = sheet.getDataRange().getValues();
     const headers = data[0];
 
@@ -346,7 +358,7 @@ function handleSyncEvent(eventData) {
     }
 
     const spreadsheet = SpreadsheetApp.openById(TRACKER_SHEET_ID);
-    const sheet = spreadsheet.getSheetByName(SHEET_NAME);
+    const sheet = eventsSheet_(spreadsheet);
     const data = sheet.getDataRange().getValues();
     const headers = data[0];
 
@@ -617,7 +629,7 @@ function handleCreateEventbriteEvent(data) {
 function handleDeleteEvent(name, id) {
   try {
     const spreadsheet = SpreadsheetApp.openById(TRACKER_SHEET_ID);
-    const sheet = spreadsheet.getSheetByName(SHEET_NAME);
+    const sheet = eventsSheet_(spreadsheet);
     const data = sheet.getDataRange().getValues();
     const headers = data[0];
     const nameColIdx = Math.max(findColumnIndex(headers, 'Event Name'), 0);
@@ -919,7 +931,7 @@ function generateNextEventId(data, headers, dateVal) {
  */
 function assignMissingIds() {
   const spreadsheet = SpreadsheetApp.openById(TRACKER_SHEET_ID);
-  const sheet = spreadsheet.getSheetByName(SHEET_NAME);
+  const sheet = eventsSheet_(spreadsheet);
   const data = sheet.getDataRange().getValues();
   const headers = data[0];
 
@@ -984,7 +996,7 @@ function migrate2027() {
   const TREE_SET_KEYS = ["2027-01-23", "2027-02-20", "2027-03-22", "2027-03-25", "2027-03-29", "2027-04-05", "2027-04-07", "2027-04-12", "2027-04-14", "2027-04-15", "2027-04-19", "2027-04-22", "2027-04-26", "2027-04-29", "2027-05-03", "2027-05-05", "2027-05-06", "2027-05-10", "2027-05-12", "2027-05-13", "2027-05-17", "2027-05-19", "2027-05-20", "2027-05-24", "2027-05-26", "2027-05-27", "2027-06-01", "2027-06-02", "2027-06-03", "2027-06-07", "2027-06-09", "2027-06-10", "2027-06-14", "2027-06-16", "2027-06-17", "2027-06-21", "2027-06-23", "2027-06-24", "2027-06-26", "2027-06-28", "2027-06-30", "2027-07-01", "2027-07-07", "2027-07-08", "2027-07-12", "2027-07-15", "2027-07-17", "2027-07-19", "2027-07-22", "2027-07-26", "2027-07-29", "2027-08-02", "2027-08-09", "2027-08-16", "2027-08-21", "2027-08-23", "2027-08-30", "2027-09-01", "2027-09-02", "2027-09-07", "2027-09-08", "2027-09-09", "2027-09-13", "2027-09-15", "2027-09-16", "2027-09-20", "2027-09-22", "2027-09-23", "2027-09-27", "2027-09-29", "2027-09-30", "2027-10-04", "2027-10-06", "2027-10-07", "2027-10-12", "2027-10-13", "2027-10-14", "2027-10-18", "2027-10-20", "2027-10-21", "2027-10-25", "2027-10-27", "2027-10-28", "2027-11-01", "2027-11-03", "2027-11-04", "2027-11-08", "2027-11-10", "2027-11-15", "2027-11-17", "2027-11-18", "2027-11-22", "2027-11-24", "2027-11-29", "2027-12-11"];
 
   const ss = SpreadsheetApp.openById(TRACKER_SHEET_ID);
-  const sheet = ss.getSheetByName(SHEET_NAME);
+  const sheet = eventsSheet_(ss);
   const tz = ss.getSpreadsheetTimeZone();
   const data = sheet.getDataRange().getValues();
   const headers = data[0];
@@ -1305,7 +1317,7 @@ function testGetEvents() {
  */
 function reportBadEvents() {
   const spreadsheet = SpreadsheetApp.openById(TRACKER_SHEET_ID);
-  const sheet = spreadsheet.getSheetByName(SHEET_NAME);
+  const sheet = eventsSheet_(spreadsheet);
   const data = sheet.getDataRange().getValues();
   const headers = data[0];
 
